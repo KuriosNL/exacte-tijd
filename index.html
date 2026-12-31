@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Exacte tijd</title>
+<meta name="claude:search" content="Een klok met zeven weergaven: digitaal, analoog, woordklok, binair, ringen, zonneboog en flipklok; swipe om te wisselen. Licht, donker of volgens het systeem. Met een knop voor de Nederlandse feestdagen, met datum en aantal dagen te gaan.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Exacte tijd">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="De exacte tijd in uren, minuten en seconden, in zeven weergaven, met de Nederlandse feestdagen.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kuriosnl.github.io/exacte-tijd/">
+<meta property="og:title" content="Exacte tijd">
+<meta property="og:description" content="Zeven klokken in één web-app, met de Nederlandse feestdagen.">
+<meta property="og:image" content="https://kuriosnl.github.io/exacte-tijd/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* cijfers onder de binaire klok: zwart in licht, wit in donker */
+:root[data-look="light"] #bin text{fill:#000!important}
+:root{color-scheme:dark;--bg:#0b0d12;--fg:#f4f5f7;--mute:#8b93a3;--acc:#ff7a1a;--card:#161a22;--rim:#2a303c;--tick:#525a6b;--dot:#3a4150}
+:root[data-look="light"]{color-scheme:light;--bg:#f2f3f6;--fg:#14171f;--mute:#5b6373;--card:#fff;--rim:#cdd2dc;--tick:#9aa2b1;--dot:#c3c8d2}
+:root[data-look="light"] #list .n{color:#b45000}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+#views{margin-top:52px;flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#views::-webkit-scrollbar{display:none}
+.view{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vmin;padding:2vmin;container-type:size}
+#time{font-size:min(20cqw,42cqh);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.date{color:var(--mute);font-size:clamp(16px,4vmin,30px);text-align:center}
+#clock{width:min(92cqw,80cqh);height:min(92cqw,80cqh)}
+footer{display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px}
+.face{width:min(92cqw,80cqh);height:min(92cqw,80cqh)}
+#words{--f:min(5.6cqw,5.4cqh);display:grid;grid-template-columns:repeat(11,calc(var(--f)*1.45));grid-auto-rows:calc(var(--f)*1.35);place-items:center;font-size:var(--f);font-weight:700;color:var(--dot)}
+#words .on{color:var(--fg)}
+#extra{display:flex;gap:14px;margin:1vmin 0 3.5vmin}
+#extra i{width:10px;height:10px;border-radius:10px;background:var(--dot)}
+#extra i.on{background:var(--acc)}
+#bin{width:min(94cqw,95cqh);height:min(79cqw,80cqh)}
+#flip{display:flex;gap:2.5cqw}
+#flip div{--w:min(29cqw,36cqh);width:var(--w);height:calc(var(--w)*1.3);line-height:calc(var(--w)*1.3);font-size:calc(var(--w)*.72);text-align:center;font-weight:700;font-variant-numeric:tabular-nums;border-radius:calc(var(--w)*.12);position:relative;background:linear-gradient(var(--card) 50%,var(--rim) 50%)}
+#flip div::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--bg)}
+#flip div.go{animation:flip .35s ease-out}
+@keyframes flip{from{transform:perspective(600px) rotateX(-75deg)}to{transform:perspective(600px) rotateX(0)}}
+@media (prefers-reduced-motion:reduce){#flip div.go{animation:none}}
+#place{font:inherit;font-size:15px;background:none;border:0;color:var(--mute);padding:6px 12px;cursor:pointer}
+#sun.face{height:min(92cqw,72cqh);width:min(92cqw,72cqh)}
+#moons{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#moons[hidden]{display:none}
+#moons .box{background:var(--bg);border-radius:20px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;text-align:center}
+#moons h1{font-size:21px}
+#moons p{color:var(--mute);font-size:15px;line-height:1.5;margin:4px 0 12px}
+#phases{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+#phases div{background:var(--card);border:2px solid transparent;border-radius:12px;padding:9px 2px 7px;font-size:11px;line-height:1.3}
+#phases div[aria-current="true"]{border-color:var(--acc);font-weight:700}
+#phases svg{display:block;width:42px;height:42px;margin:0 auto 5px}
+#dots{display:flex}
+#dots button{width:32px;height:32px;background:none;border:0;cursor:pointer}
+#dots button::after{content:"";display:block;width:9px;height:9px;margin:auto;border-radius:9px;background:var(--dot)}
+#dots button[aria-current="true"]::after{background:var(--acc)}
+.btn{font-family:inherit;font-size:18px;font-weight:600;line-height:1;background:var(--acc);color:#14100c;border:0;border-radius:999px;padding:16px 34px;cursor:pointer}
+#theme{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);display:flex;background:var(--card);border-radius:999px;padding:3px}
+#theme button{width:40px;height:40px;display:grid;place-items:center;background:none;color:var(--mute);border:0;border-radius:999px;cursor:pointer}
+#theme svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#theme button[aria-pressed="true"]{background:var(--dot);color:var(--fg)}
+@media (max-height:500px){#views{margin-top:0}footer{flex-direction:row;justify-content:center;flex-wrap:wrap;padding:6px 12px}}
+#sheet{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+#sheet[hidden]{display:none}
+#sheet header{display:flex;justify-content:space-between;align-items:center;padding:10px 0 8px;width:100%;max-width:480px;margin:0 auto}
+#sheet h1{font-size:clamp(21px,3vh,32px)}
+#close{font:inherit;font-size:clamp(15px,1.8vh,19px);background:var(--card);color:var(--fg);border:0;border-radius:999px;padding:8px 16px;cursor:pointer}
+/* de rijen verdelen de hele hoogte; alleen op een heel laag scherm (iPhone liggend) scrollt de lijst */
+#list{list-style:none;overflow-y:auto;flex:1;min-height:0;width:100%;max-width:480px;margin:0 auto;padding-bottom:10px;display:flex;flex-direction:column;gap:.5vh}
+#list li{flex:1 0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:3px 14px;line-height:1.25}
+#list b{display:block;font-size:clamp(15px,2vh,23px)}
+#list small{color:var(--mute);font-size:clamp(13px,1.6vh,18px)}
+#list .n{color:var(--acc);font-weight:700;font-size:clamp(17px,2.4vh,28px);text-align:right;white-space:nowrap}
+#list .n small{margin-left:4px;font-weight:400}
+</style>
+</head>
+<body>
+<div id="theme" role="group" aria-label="Weergave"><button data-mode="system" aria-label="Systeem" title="Systeem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button><button data-mode="light" aria-label="Licht" title="Licht"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><button data-mode="dark" aria-label="Donker" title="Donker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button></div>
+<main id="views">
+ <section class="view" aria-label="Digitale klok">
+  <div id="time">--:--:--</div>
+  <div class="date"></div>
+ </section>
+ <section class="view" aria-label="Analoge klok">
+  <svg id="clock" viewBox="-100 -100 200 200" role="img" aria-label="Analoge klok">
+   <circle r="97" style="fill:var(--card);stroke:var(--rim)" stroke-width="3"/>
+   <g id="marks"></g>
+   <line id="h" y1="10" y2="-50" style="stroke:var(--fg)" stroke-width="6" stroke-linecap="round"/>
+   <line id="m" y1="12" y2="-74" style="stroke:var(--fg)" stroke-width="4" stroke-linecap="round"/>
+   <line id="s" y1="20" y2="-82" stroke="#ff7a1a" stroke-width="1.8" stroke-linecap="round"/>
+   <circle r="4.5" fill="#ff7a1a"/>
+  </svg>
+  <div class="date"></div>
+ </section>
+ <section class="view" aria-label="Woordklok">
+  <div id="words"></div>
+  <div id="extra"><i></i><i></i><i></i><i></i></div>
+  <div class="date"></div>
+ </section>
+ <section class="view" aria-label="Binaire klok">
+  <svg id="bin" viewBox="0 0 380 320" role="img" aria-label="Binaire klok"></svg>
+  <div class="date"></div>
+ </section>
+ <section class="view" aria-label="Ringen">
+  <svg id="rings" class="face" viewBox="-100 -100 200 200" role="img" aria-label="Ringen voor uren, minuten en seconden"></svg>
+  <div class="date"></div>
+ </section>
+ <section class="view" aria-label="Zonneboog">
+  <svg id="sun" class="face" viewBox="0 0 380 380" aria-label="Zonneboog">
+   <path d="M40 260A150 150 0 0 1 340 260" fill="none" style="stroke:var(--tick)" stroke-width="3" stroke-dasharray="6 8"/>
+   <line x1="10" x2="370" y1="260" y2="260" style="stroke:var(--mute)" stroke-width="3"/>
+   <g id="orb" role="button" tabindex="0" aria-label="Maanfasen tonen" style="cursor:pointer;-webkit-tap-highlight-color:transparent"><circle r="40" fill="transparent"/><circle id="disc" r="24"/><path id="lit" fill="#f6e7a8"/></g>
+   <text id="rise" x="40" y="292" font-size="20" text-anchor="middle" style="fill:var(--mute)"></text>
+   <text id="set" x="340" y="292" font-size="20" text-anchor="middle" style="fill:var(--mute)"></text>
+   <text id="suntime" x="190" y="230" font-size="50" font-weight="600" text-anchor="middle" style="fill:var(--fg);font-variant-numeric:tabular-nums"></text>
+   <text id="phase" x="190" y="340" font-size="22" text-anchor="middle" style="fill:var(--mute)"></text>
+  </svg>
+  <button id="place">Zon in Utrecht</button>
+  <div class="date"></div>
+ </section>
+ <section class="view" aria-label="Flipklok">
+  <div id="flip"><div></div><div></div><div></div></div>
+  <div class="date"></div>
+ </section>
+</main>
+<footer>
+ <div id="dots"><button aria-label="Digitaal"></button><button aria-label="Analoog"></button><button aria-label="Woordklok"></button><button aria-label="Binaire klok"></button><button aria-label="Ringen"></button><button aria-label="Zonneboog"></button><button aria-label="Flipklok"></button></div>
+ <button class="btn" id="open">Feestdagen</button>
+</footer>
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Feestdagen">
+ <header><h1>Feestdagen</h1><button id="close">Sluiten</button></header>
+ <ul id="list"></ul>
+</div>
+<div id="moons" hidden role="dialog" aria-modal="true" aria-label="Maanfasen">
+ <div class="box">
+  <h1>Maanfasen</h1>
+  <p id="tonight"></p>
+  <div id="phases"></div>
+  <button class="btn" id="moonclose">Sluiten</button>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
+const views=$('views'), dots=[...$('dots').children];
+
+// wijzerplaat
+let marks='';
+for(let i=0;i<60;i++){const big=i%5===0;marks+=`<line y1="-${big?82:87}" y2="-91" style="stroke:var(${big?'--fg':'--tick'})" stroke-width="${big?2.6:1}" transform="rotate(${i*6})"/>`;}
+for(let i=1;i<=12;i++){const a=i*Math.PI/6;marks+=`<text x="${(Math.sin(a)*70).toFixed(2)}" y="${(-Math.cos(a)*70).toFixed(2)}" style="fill:var(--fg)" font-size="13" font-weight="600" text-anchor="middle" dominant-baseline="central">${i}</text>`;}
+$('marks').innerHTML=marks;
+
+// woordklok: letterraster en de plek van elk woord [rij, kolom, lengte]
+const GRID=['HETKISAVIJF','TIENBTKWART','OVERMEVOORX','HALFSTWAALF','EENKTWEEAMX','DRIEVIERPZO','VIJFZESNELF','ZEVENNEGENS','ACHTTIENUUR'];
+const HET=[0,0,3],IS=[0,4,2],VIJF=[0,7,4],TIEN=[1,0,4],KWART=[1,6,5],OVER=[2,0,4],VOOR=[2,6,4],HALF=[3,0,4],UUR=[8,8,3];
+const HOURS=[[3,5,6],[4,0,3],[4,4,4],[5,0,4],[5,4,4],[6,0,4],[6,4,3],[7,0,5],[8,0,4],[7,5,5],[8,4,4],[6,8,3]];
+// per vijf minuten: woorden, en of het volgende uur genoemd wordt
+const PHRASE=[[[UUR],0],[[VIJF,OVER],0],[[TIEN,OVER],0],[[KWART,OVER],0],[[TIEN,VOOR,HALF],1],[[VIJF,VOOR,HALF],1],
+ [[HALF],1],[[VIJF,OVER,HALF],1],[[TIEN,OVER,HALF],1],[[KWART,VOOR],1],[[TIEN,VOOR],1],[[VIJF,VOOR],1]];
+$('words').innerHTML=GRID.join('').split('').map(c=>`<span>${c}</span>`).join('');
+function drawWords(h,m){
+  const [words,next]=PHRASE[Math.floor(m/5)], cells=$('words').children;
+  const on=new Set([HET,IS,...words,HOURS[(h+next)%12]].flatMap(([y,x,n])=>Array.from({length:n},(_,i)=>y*11+x+i)));
+  [...cells].forEach((c,i)=>c.classList.toggle('on',on.has(i)));
+  [...$('extra').children].forEach((d,i)=>d.classList.toggle('on',i<m%5));
+  $('words').setAttribute('aria-label',`${pad(h)}:${pad(m)}`);
+}
+
+// binaire klok: elke kolom is een cijfer (8, 4, 2, 1)
+const colX=i=>40+i*56+Math.floor(i/2)*14;
+$('bin').innerHTML=[0,1,2,3,4,5].map(i=>[8,4,2,1].map((b,j)=>`<circle cx="${colX(i)}" cy="${40+j*62}" r="23" data-col="${i}" data-bit="${b}"/>`).join('')+`<text data-d x="${colX(i)}" y="300" font-size="24" font-weight="700" text-anchor="middle" style="fill:var(--fg)"></text>`).join('')
+ +[1,3].map(i=>`<text x="${(colX(i)+colX(i+1))/2}" y="298" font-size="24" font-weight="700" text-anchor="middle" style="fill:var(--fg)">:</text>`).join('');
+function drawBinary(digits){
+  $('bin').querySelectorAll('circle').forEach(c=>c.style.fill=digits[c.dataset.col]&c.dataset.bit?'var(--acc)':'var(--dot)');
+  $('bin').querySelectorAll('text[data-d]').forEach((t,i)=>t.textContent=digits[i]);
+}
+
+// ringen
+const ring=(r,c,id)=>`<circle r="${r}" fill="none" style="stroke:var(--card)" stroke-width="14"/><circle id="${id}" r="${r}" fill="none" stroke="${c}" stroke-width="14" stroke-linecap="round" pathLength="100" transform="rotate(-90)"/>`;
+$('rings').innerHTML=ring(88,'#ff7a1a','rh')+ring(69,'#2fbf7f','rm')+ring(50,'#4da3ff','rs')+'<text id="rt" text-anchor="middle" y="7" font-size="19" font-weight="600" style="fill:var(--fg)"></text>';
+function setRing(id,f){const e=$(id);e.style.strokeDasharray=`${f*100} 100`;e.style.visibility=f?'visible':'hidden';}
+
+// zonsopkomst en -ondergang voor de huidige locatie; zonder toestemming voor Utrecht
+const UTRECHT=[52.09,5.12],RAD=Math.PI/180;
+let LAT=UTRECHT[0],LON=UTRECHT[1],asked=false;
+function setPlace(lat,lon){LAT=lat;LON=lon;$('place').textContent='Zon op jouw locatie';drawSun(new Date());}
+function locate(){
+  const fail=()=>{if($('place').textContent!=='Zon op jouw locatie') $('place').textContent='Zon in Utrecht, tik voor je locatie';};
+  if(!navigator.geolocation) return fail();
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const c=[+pos.coords.latitude.toFixed(2),+pos.coords.longitude.toFixed(2)];
+    try{localStorage.setItem('place',JSON.stringify(c))}catch{}
+    setPlace(...c);
+  },fail,{timeout:10000,maximumAge:36e5});
+}
+function sunTimes(d){
+  const n=Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),12)/864e5+2440587.5-2451545);
+  const J=n-LON/360, M=(357.5291+.98560028*J)%360;
+  const C=1.9148*Math.sin(M*RAD)+.02*Math.sin(2*M*RAD)+.0003*Math.sin(3*M*RAD), L=(M+C+282.9372)%360;
+  const noon=2451545+J+.0053*Math.sin(M*RAD)-.0069*Math.sin(2*L*RAD);
+  const dec=Math.asin(Math.sin(L*RAD)*Math.sin(23.44*RAD));
+  const x=(Math.sin(-.833*RAD)-Math.sin(LAT*RAD)*Math.sin(dec))/(Math.cos(LAT*RAD)*Math.cos(dec));
+  const w=Math.acos(Math.max(-.999,Math.min(.999,x)))/RAD/360;
+  const date=j=>new Date((j-2440587.5)*864e5);
+  return [date(noon-w),date(noon+w)];
+}
+// maanfase: 0 = nieuwe maan, 0.5 = volle maan (op enkele uren nauwkeurig)
+const moonPhase=d=>{const p=((d-Date.UTC(2000,0,6,18,14))/864e5/29.530588853)%1;return p<0?p+1:p;};
+const PHASES=['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','Volle maan','Afnemende maan','Laatste kwartier','Afnemende sikkel'];
+// de vier hoofdfasen gelden ongeveer een dag, de rest ligt ertussen
+function phaseName(p){
+  const q=Math.round(p*4)/4;
+  return Math.abs(p-q)*29.53<1 ? PHASES[(q*4%4)*2] : PHASES[Math.floor(p*4)*2+1];
+}
+// verlicht deel van de schijf met straal r; op het zuidelijk halfrond gespiegeld
+function moonPath(p,r){
+  const c=Math.cos(2*Math.PI*p);
+  return `M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${(r*Math.abs(c)).toFixed(2)} ${r} 0 0 ${c>0?0:1} 0 ${-r}Z`;
+}
+function drawSun(d){
+  const day=n=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+  const [rise,set]=sunTimes(d), up=d>=rise&&d<set;
+  // 's nachts loopt de maan van ondergang tot opkomst
+  const [from,to]=up?[rise,set]:d<rise?[sunTimes(day(-1))[1],rise]:[set,sunTimes(day(1))[0]];
+  const a=Math.PI*(1-(d-from)/(to-from));
+  $('orb').setAttribute('transform',`translate(${190+150*Math.cos(a)} ${260-150*Math.sin(a)})`);
+  $('disc').style.fill=up?'#ffc53d':'#4a5264';
+  const p=moonPhase(d), waning=p>.5;
+  $('lit').style.display=up?'none':'';
+  $('lit').setAttribute('d',moonPath(waning?1-p:p,24));
+  $('lit').setAttribute('transform',`scale(${waning!==(LAT<0)?-1:1} 1)`);
+  $('phase').textContent=up?'':phaseName(p);
+  const hm=t=>{const x=new Date(+t+30000);return `${pad(x.getHours())}:${pad(x.getMinutes())}`};
+  $('rise').textContent=hm(from);$('set').textContent=hm(to);
+}
+
+function drawFlip(parts){
+  [...$('flip').children].forEach((c,i)=>{
+    if(c.textContent===parts[i]) return;
+    const first=!c.textContent; c.textContent=parts[i];
+    if(!first){c.classList.remove('go');void c.offsetWidth;c.classList.add('go');}
+  });
+}
+
+const dateFmt=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+let lastDay='';
+function tick(){
+  const d=new Date(), h=d.getHours(), m=d.getMinutes(), s=d.getSeconds();
+  $('time').textContent=`${pad(h)}:${pad(m)}:${pad(s)}`;
+  $('h').setAttribute('transform',`rotate(${(h%12)*30+m/2})`);
+  $('m').setAttribute('transform',`rotate(${m*6+s/10})`);
+  $('s').setAttribute('transform',`rotate(${s*6})`);
+  const parts=[pad(h),pad(m),pad(s)];
+  drawWords(h,m);
+  drawBinary(parts.join('').split('').map(Number));
+  setRing('rh',((h%12)+m/60)/12);setRing('rm',(m+s/60)/60);setRing('rs',s/60);
+  $('rt').textContent=`${parts[0]}:${parts[1]}`;
+  drawSun(d);$('suntime').textContent=parts.join(':');
+  drawFlip(parts);
+  if(d.toDateString()!==lastDay){
+    lastDay=d.toDateString();
+    document.querySelectorAll('.date').forEach(e=>e.textContent=dateFmt.format(d));
+    if(!$('sheet').hidden) renderHolidays();
+  }
+  // precies op de volgende secondewissel
+  clearTimeout(tick.t); tick.t=setTimeout(tick,1000-d.getMilliseconds()+5);
+}
+
+// Paaszondag (Gregoriaans)
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+  h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+  return new Date(y,Math.floor(n/31)-1,n%31+1);
+}
+function holidays(y){
+  const e=easter(y), rel=n=>new Date(y,e.getMonth(),e.getDate()+n);
+  const king=new Date(y,3,27); if(king.getDay()===0) king.setDate(26);
+  return [['Nieuwjaarsdag',new Date(y,0,1)],['Goede Vrijdag',rel(-2)],['Eerste paasdag',rel(0)],['Tweede paasdag',rel(1)],
+   ['Koningsdag',king],['Bevrijdingsdag',new Date(y,4,5)],['Hemelvaartsdag',rel(39)],['Eerste pinksterdag',rel(49)],['Tweede pinksterdag',rel(50)],
+   ['Eerste kerstdag',new Date(y,11,25)],['Tweede kerstdag',new Date(y,11,26)]];
+}
+// hele kalenderdagen, ongevoelig voor zomertijd
+const dayNr=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
+function upcoming(now){
+  const t=dayNr(now), y=now.getFullYear();
+  const all=[...holidays(y),...holidays(y+1)].map(([name,date])=>({name,date,days:dayNr(date)-t})).filter(x=>x.days>=0).sort((a,b)=>a.days-b.days);
+  // van elke feestdag alleen de eerstvolgende
+  return all.filter((x,i)=>all.findIndex(z=>z.name===x.name)===i);
+}
+function renderHolidays(){
+  $('list').innerHTML=upcoming(new Date()).map(x=>`<li><div><b>${x.name}</b><small>${dateFmt.format(x.date)}</small></div><div class="n">${x.days===0?'Vandaag':x.days+`<small>${x.days===1?'dag':'dagen'}</small>`}</div></li>`).join('');
+}
+$('open').onclick=()=>{renderHolidays();$('sheet').hidden=false;$('list').scrollTop=0;};
+$('close').onclick=()=>{$('sheet').hidden=true;};
+
+$('place').onclick=locate;
+try{const c=JSON.parse(localStorage.getItem('place'));if(c)setPlace(...c)}catch{}
+
+// venster met alle fasen; gemarkeerd is de komende avond (of vannacht, als het al donker is)
+function showMoons(){
+  const now=new Date(), [rise,set]=sunTimes(now);
+  const at=now<rise||now>=set?now:set, next=new Date(+at+864e5);
+  const name=phaseName(moonPhase(at));
+  $('tonight').innerHTML=`${now<rise?'Vannacht':'Vanavond'}: <b>${name}</b><br>${now<rise?'Vanavond':'Morgenavond'}: ${phaseName(moonPhase(now<rise?set:next))}`;
+  $('phases').innerHTML=PHASES.map((n,i)=>{
+    const q=i/8, waning=q>.5;
+    return `<div aria-current="${n===name}"><svg viewBox="-25 -25 50 50"><circle r="24" fill="#4a5264"/><path fill="#f6e7a8" d="${moonPath(waning?1-q:q,24)}" transform="scale(${waning!==(LAT<0)?-1:1} 1)"/></svg>${n.replace(' ','<br>')}</div>`;
+  }).join('');
+  $('moons').hidden=false;
+}
+$('orb').onclick=showMoons;
+$('orb').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showMoons();}};
+$('moonclose').onclick=()=>{$('moons').hidden=true;};
+$('moons').onclick=e=>{if(e.target===$('moons'))$('moons').hidden=true;};
+
+// licht, donker of systeem
+const sysLight=matchMedia('(prefers-color-scheme: light)');
+let mode='system';
+try{const v=localStorage.getItem('theme');if(v==='light'||v==='dark')mode=v}catch{}
+function applyTheme(){
+  const look=mode==='system'?(sysLight.matches?'light':'dark'):mode;
+  document.documentElement.dataset.look=look;
+  document.querySelector('meta[name="theme-color"]').content=look==='light'?'#f2f3f6':'#0b0d12';
+  document.querySelectorAll('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+}
+document.querySelectorAll('#theme button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;try{localStorage.setItem('theme',mode)}catch{}applyTheme();});
+sysLight.addEventListener('change',applyTheme);
+applyTheme();
+
+// wisselen: swipen, stippen of pijltjestoetsen; keuze wordt onthouden
+let current=0;
+const show=(i,smooth=true)=>views.scrollTo({left:i*views.clientWidth,behavior:smooth?'smooth':'auto'});
+function mark(i){current=i;if(i===5&&!asked){asked=true;locate();}dots.forEach((d,n)=>d.setAttribute('aria-current',n===i));}
+views.addEventListener('scroll',()=>{const i=Math.round(views.scrollLeft/views.clientWidth);if(i!==current){mark(i);try{localStorage.setItem('view',i)}catch{}}},{passive:true});
+dots.forEach((d,i)=>d.onclick=()=>show(i));
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(current+1);if(e.key==='ArrowLeft')show(current-1);if(e.key==='Escape')$('sheet').hidden=$('moons').hidden=true;});
+try{const v=+localStorage.getItem('view');mark(dots[v]?v:0)}catch{mark(0)}
+show(current,false);
+addEventListener('resize',()=>show(current,false));
+
+// scherm aan houden
+const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();awake();}});
+addEventListener('pointerdown',awake,{once:true});
+awake(); tick();
+if('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
